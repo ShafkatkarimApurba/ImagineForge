@@ -1,0 +1,6 @@
+{
+  "name": "ImagineForge by Hope Theory",
+  "description": "True offline-first AI generative desktop suite with T2I, I2I, Mask-Inpainting, and cinematic T2V/I2V engines optimized for ComfyUI and gaming laptop GPUs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
