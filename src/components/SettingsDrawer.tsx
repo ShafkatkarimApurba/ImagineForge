@@ -190,16 +190,46 @@ export default function SettingsDrawer({
                       </div>
 
                       <div>
-                        <label className="block text-[10px] font-semibold text-gray-500 uppercase tracking-widest mb-1">
-                          API token / secrets
-                        </label>
-                        <input
-                          type="password"
-                          value={config.apiKey || ''}
-                          onChange={(e) => onUpdateConfig(config.id, { apiKey: e.target.value })}
-                          className="w-full bg-black/45 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-gray-300 focus:outline-none focus:border-[#00f0ff]/40 font-mono"
-                          placeholder="Enter Cloud API Token Key"
-                        />
+                        {config.id === 'xai' ? (
+                          <div className="space-y-1.5 text-left">
+                            <label className="block text-[10px] font-bold text-amber-500 uppercase tracking-widest">
+                              🔑 xAI Grok API Secret
+                            </label>
+                            <input
+                              type="password"
+                              value={config.apiKey || ''}
+                              onChange={(e) => onUpdateConfig(config.id, { apiKey: e.target.value })}
+                              className="w-full bg-amber-500/5 hover:bg-amber-500/10 border border-amber-500/20 hover:border-amber-500/35 rounded-lg px-3 py-2 text-xs text-amber-200 focus:outline-none focus:border-amber-400 font-mono tracking-widest"
+                              placeholder="sk-xai-xxxxxxxxxxxxxxxxxxxx"
+                            />
+                          </div>
+                        ) : config.id === 'cloudflare' ? (
+                          <div className="space-y-1.5 text-left">
+                            <label className="block text-[10px] font-bold text-[#00f0ff] uppercase tracking-widest">
+                              🔑 Cloudflare API Token Key
+                            </label>
+                            <input
+                              type="password"
+                              value={config.apiKey || ''}
+                              onChange={(e) => onUpdateConfig(config.id, { apiKey: e.target.value })}
+                              className="w-full bg-[#00f0ff]/5 hover:bg-[#00f0ff]/10 border border-[#00f0ff]/20 hover:border-[#00f0ff]/35 rounded-lg px-3 py-2 text-xs text-cyan-200 focus:outline-none focus:border-cyan-400 font-mono tracking-widest"
+                              placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                            />
+                          </div>
+                        ) : (
+                          <div className="text-left">
+                            <label className="block text-[10px] font-semibold text-gray-500 uppercase tracking-widest mb-1">
+                              API token / secrets
+                            </label>
+                            <input
+                              type="password"
+                              value={config.apiKey || ''}
+                              onChange={(e) => onUpdateConfig(config.id, { apiKey: e.target.value })}
+                              className="w-full bg-black/45 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-gray-300 focus:outline-none focus:border-[#00f0ff]/40 font-mono"
+                              placeholder="Enter Cloud API Token Key"
+                            />
+                          </div>
+                        )}
                       </div>
 
                       {/* Action buttons inside drawer cards */}

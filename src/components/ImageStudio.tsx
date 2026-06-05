@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { MediaItem, GenerationParams, ProviderType } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
-import { isApiOnlyProvider } from '../providers';
+import { isApiOnlyProvider, shouldTriggerRestrictedUi } from '../providers';
 
 interface ImageStudioProps {
   activeProvider: ProviderType;
@@ -38,7 +38,7 @@ export default function ImageStudio({
   onLoadReference,
   lastGeneratedItem
 }: ImageStudioProps) {
-  const apiOnly = isApiOnlyProvider(activeProvider);
+  const apiOnly = shouldTriggerRestrictedUi(activeProvider);
 
   // Mode selection
   const [mode, setMode] = useState<'t2i' | 'i2i'>('t2i');
@@ -65,6 +65,8 @@ export default function ImageStudio({
   const [denoise, setDenoise] = useState(0.65);
   const [seed, setSeed] = useState(-1);
   const [aspect, setAspect] = useState<'1:1' | '16:9' | '9:16' | '4:3'>('1:1');
+  const [presetModel, setPresetModel] = useState<string>('flux-schnell');
+  const [batchSize, setBatchSize] = useState<number>(1);
 
   // Multi-ref and instant options config
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -128,7 +130,9 @@ export default function ImageStudio({
       cfg,
       denoise: mode === 'i2i' ? denoise : 1.0,
       seed: computedSeed,
-      initImage: mode === 'i2i' ? (refImage || undefined) : undefined
+      initImage: mode === 'i2i' ? (refImage || undefined) : undefined,
+      presetModel,
+      batchSize
     });
   };
 
@@ -339,6 +343,33 @@ export default function ImageStudio({
               ) : (
                 <div className="glass rounded-2xl p-5 grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
                   
+                  <div className="space-y-1.5 col-span-2">
+                    <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">Model Selection (Base Preset):</label>
+                    <select
+                      value={presetModel}
+                      onChange={(e) => setPresetModel(e.target.value)}
+                      className="w-full bg-black/45 border border-white/5 rounded-lg px-2.5 py-1.5 text-gray-300 focus:outline-none focus:border-[#00f0ff]/40 text-xs"
+                    >
+                      <option value="flux-schnell">FLUX.1 Schnell (Default Speed/Quality)</option>
+                      <option value="flux-dev">FLUX.1 Dev (Ultra Realism)</option>
+                      <option value="sdxl">Stable Diffusion XL (Cinematic)</option>
+                      <option value="playground-v2.5">Playground v2.5 (Aesthetic)</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">Batch Parallel Rend:</label>
+                    <select
+                      value={batchSize}
+                      onChange={(e) => setBatchSize(Number(e.target.value))}
+                      className="w-full bg-black/45 border border-white/5 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#00f0ff]/40 text-xs"
+                    >
+                      <option value={1}>1 Image (Rapid)</option>
+                      <option value={2}>2 Images (Grid)</option>
+                      <option value={4}>4 Images (Matrix)</option>
+                    </select>
+                  </div>
+
                   <div className="space-y-1.5 col-span-2">
                     <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">Negative Prompt:</label>
                     <input 

@@ -35,6 +35,8 @@ export interface GenerationParams {
   maskImage?: string; // base64 or URL (black-and-white mask)
   videoStrength?: number; // Wan/Kling etc motion strength
   duration?: number; // frame duration or seconds
+  presetModel?: string;
+  batchSize?: number;
 }
 
 export interface MediaItem {

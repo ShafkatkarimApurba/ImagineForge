@@ -27,6 +27,13 @@ export function isApiOnlyProvider(id: ProviderType): boolean {
 }
 
 /**
+ * Identify if a provider should trigger the remote-only restricted UI state
+ */
+export function shouldTriggerRestrictedUi(id: ProviderType): boolean {
+  return isApiOnlyProvider(id);
+}
+
+/**
  * Validates whether the requested generation mode is supported by the provider
  */
 export function validateProviderSelection(

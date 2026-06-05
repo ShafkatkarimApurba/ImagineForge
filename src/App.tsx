@@ -21,7 +21,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { ProviderType, ProviderConfig, GenerationMode, GenerationParams, MediaItem, GenerationProgress } from './types';
-import { getProviderAdapter, isApiOnlyProvider, validateProviderSelection, testAdapterConnection } from './providers';
+import { getProviderAdapter, isApiOnlyProvider, shouldTriggerRestrictedUi, validateProviderSelection, testAdapterConnection } from './providers';
 import ImageStudio from './components/ImageStudio';
 import VideoStudio from './components/VideoStudio';
 import InpaintStudio from './components/InpaintStudio';
@@ -353,12 +353,12 @@ export default function App() {
             className={`px-4 py-1.5 rounded-lg flex items-center space-x-2 transition-all duration-200 cursor-pointer ${
               activeTab === 'inpaint' 
                 ? 'bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20 font-bold' 
-                : isApiOnlyProvider(activeProvider)
+                : shouldTriggerRestrictedUi(activeProvider)
                   ? 'opacity-25 cursor-not-allowed text-gray-600'
                   : 'text-gray-400 hover:text-white hover:bg-white/5'
             }`}
-            disabled={isApiOnlyProvider(activeProvider)}
-            title={isApiOnlyProvider(activeProvider) ? `${activeProvider.toUpperCase()} is API-only. Inpainting is disabled.` : 'Inpaint Workspace'}
+            disabled={shouldTriggerRestrictedUi(activeProvider)}
+            title={shouldTriggerRestrictedUi(activeProvider) ? `${activeProvider.toUpperCase()} is API-only. Inpainting is disabled.` : 'Inpaint Workspace'}
           >
             <Paintbrush className="w-3.5 h-3.5" />
             <span>Inpaint Studio</span>
@@ -369,12 +369,12 @@ export default function App() {
             className={`px-4 py-1.5 rounded-lg flex items-center space-x-2 transition-all duration-200 cursor-pointer ${
               activeTab === 'video' 
                 ? 'bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20 font-bold' 
-                : isApiOnlyProvider(activeProvider)
+                : shouldTriggerRestrictedUi(activeProvider)
                   ? 'opacity-25 cursor-not-allowed text-gray-600'
                   : 'text-gray-400 hover:text-white hover:bg-white/5'
             }`}
-            disabled={isApiOnlyProvider(activeProvider)}
-            title={isApiOnlyProvider(activeProvider) ? `${activeProvider.toUpperCase()} is API-only. Video Studio is disabled.` : 'Video Studio'}
+            disabled={shouldTriggerRestrictedUi(activeProvider)}
+            title={shouldTriggerRestrictedUi(activeProvider) ? `${activeProvider.toUpperCase()} is API-only. Video Studio is disabled.` : 'Video Studio'}
           >
             <Film className="w-3.5 h-3.5" />
             <span>Video Studio</span>
@@ -585,11 +585,11 @@ export default function App() {
           className={`flex flex-col items-center space-y-1 ${
             activeTab === 'inpaint' 
               ? 'text-[#00f0ff]' 
-              : isApiOnlyProvider(activeProvider)
+              : shouldTriggerRestrictedUi(activeProvider)
                 ? 'opacity-20 cursor-not-allowed text-gray-700'
                 : 'text-gray-500 hover:text-white'
           }`}
-          disabled={isApiOnlyProvider(activeProvider)}
+          disabled={shouldTriggerRestrictedUi(activeProvider)}
         >
           <Paintbrush className="w-4.5 h-4.5" />
           <span>Inpaint</span>
@@ -599,11 +599,11 @@ export default function App() {
           className={`flex flex-col items-center space-y-1 ${
             activeTab === 'video' 
               ? 'text-[#00f0ff]' 
-              : isApiOnlyProvider(activeProvider)
+              : shouldTriggerRestrictedUi(activeProvider)
                 ? 'opacity-20 cursor-not-allowed text-gray-700'
                 : 'text-gray-500 hover:text-white'
           }`}
-          disabled={isApiOnlyProvider(activeProvider)}
+          disabled={shouldTriggerRestrictedUi(activeProvider)}
         >
           <Film className="w-4.5 h-4.5" />
           <span>Video</span>
