@@ -4,22 +4,46 @@
  */
 
 import { ProviderAdapter } from './provider-interface';
-import { ComfyUIAdapter } from './comfyui-adapter';
 import { FalAdapter } from './fal-adapter';
 import { ReplicateAdapter } from './replicate-adapter';
 import { CustomHTTPAdapter } from './custom-http-adapter';
 import { XAIAdapter } from './xai-adapter';
 import { CloudflareAdapter } from './cloudflare-adapter';
-import { ProviderType } from '../types';
+import { ProviderType, GenerationMode } from '../types';
 
 export const adapters: Record<ProviderType, ProviderAdapter> = {
-  comfyui: new ComfyUIAdapter(),
   fal: new FalAdapter(),
   replicate: new ReplicateAdapter(),
   custom: new CustomHTTPAdapter(),
   xai: new XAIAdapter(),
   cloudflare: new CloudflareAdapter(),
 };
+
+/**
+ * Checks if a provider has an API-only generation flow
+ */
+export function isApiOnlyProvider(id: ProviderType): boolean {
+  return id === 'xai' || id === 'cloudflare';
+}
+
+/**
+ * Validates whether the requested generation mode is supported by the provider
+ */
+export function validateProviderSelection(
+  provider: ProviderType,
+  requestedMode: GenerationMode
+): { allowed: boolean; reason?: string } {
+  if (isApiOnlyProvider(provider)) {
+    if (requestedMode !== 't2i') {
+      const providerName = adapters[provider]?.name || provider;
+      return {
+        allowed: false,
+        reason: `${providerName} is designed strictly for high-speed API-only image synthesis and supports only Text-to-Image (T2I) mode. Specialized inpainting, reference matrices, and temporal frames require Replicate or Fal.ai pipelines.`
+      };
+    }
+  }
+  return { allowed: true };
+}
 
 export function getProviderAdapter(id: ProviderType): ProviderAdapter {
   const adapter = adapters[id];

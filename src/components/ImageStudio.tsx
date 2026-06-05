@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { MediaItem, GenerationParams, ProviderType } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
+import { isApiOnlyProvider } from '../providers';
 
 interface ImageStudioProps {
   activeProvider: ProviderType;
@@ -37,8 +38,17 @@ export default function ImageStudio({
   onLoadReference,
   lastGeneratedItem
 }: ImageStudioProps) {
+  const apiOnly = isApiOnlyProvider(activeProvider);
+
   // Mode selection
   const [mode, setMode] = useState<'t2i' | 'i2i'>('t2i');
+  
+  // Force text-to-image mode if API only provider is active
+  useEffect(() => {
+    if (apiOnly && mode === 'i2i') {
+      setMode('t2i');
+    }
+  }, [activeProvider, apiOnly]);
   
   // Direct text properties
   const [prompt, setPrompt] = useState('');
@@ -155,20 +165,29 @@ export default function ImageStudio({
           
           {/* Top category selectors */}
           <div className="flex justify-between items-center mb-4">
-            <div className="flex space-x-1 bg-black/45 p-1 rounded-xl border border-white/5">
-              <button
-                onClick={() => setMode('t2i')}
-                className={`px-4 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all duration-200 ${mode === 't2i' ? 'bg-[#00f0ff]/15 text-[#00f0ff] shadow-sm' : 'text-gray-400 hover:text-white'}`}
-              >
-                Text-to-Image
-              </button>
-              <button
-                onClick={() => setMode('i2i')}
-                className={`px-4 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all duration-200 ${mode === 'i2i' ? 'bg-[#00f0ff]/15 text-[#00f0ff] shadow-sm' : 'text-gray-400 hover:text-white'}`}
-              >
-                Image-to-Image
-              </button>
-            </div>
+            {apiOnly ? (
+              <div className="flex items-center space-x-2 px-3 py-1 bg-[#00f0ff]/10 border border-[#00f0ff]/20 rounded-xl">
+                <Sparkles className="w-3.5 h-3.5 text-[#00f0ff] animate-pulse" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#00f0ff]">
+                  API-Only Generation Flow Active
+                </span>
+              </div>
+            ) : (
+              <div className="flex space-x-1 bg-black/45 p-1 rounded-xl border border-white/5">
+                <button
+                  onClick={() => setMode('t2i')}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all duration-200 ${mode === 't2i' ? 'bg-[#00f0ff]/15 text-[#00f0ff] shadow-sm' : 'text-gray-400 hover:text-white'}`}
+                >
+                  Text-to-Image
+                </button>
+                <button
+                  onClick={() => setMode('i2i')}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all duration-200 ${mode === 'i2i' ? 'bg-[#00f0ff]/15 text-[#00f0ff] shadow-sm' : 'text-gray-400 hover:text-white'}`}
+                >
+                  Image-to-Image
+                </button>
+              </div>
+            )}
 
             <div className="flex items-center space-x-2">
               <span className="text-[10px] text-gray-500 font-medium">Provider:</span>
@@ -311,73 +330,81 @@ export default function ImageStudio({
               exit={{ opacity: 0, y: -15, height: 0 }}
               className="w-full overflow-hidden"
             >
-              <div className="glass rounded-2xl p-5 grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-                
-                <div className="space-y-1.5 col-span-2">
-                  <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">Negative Prompt:</label>
-                  <input 
-                    type="text" 
-                    value={negativePrompt} 
-                    onChange={(e) => setNegativePrompt(e.target.value)}
-                    className="w-full bg-black/45 border border-white/5 rounded-lg px-2.5 py-1.5 text-gray-300 focus:outline-none focus:border-[#00f0ff]/40 text-xs text-left"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">Generation Steps:</label>
-                  <input 
-                    type="number" 
-                    min="1" 
-                    max="60" 
-                    value={steps} 
-                    onChange={(e) => setSteps(Number(e.target.value))}
-                    className="w-full bg-black/45 border border-white/5 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#00f0ff]/40 font-mono text-center"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">CFG Classifier:</label>
-                  <input 
-                    type="number" 
-                    step="0.5" 
-                    min="1" 
-                    max="20" 
-                    value={cfg} 
-                    onChange={(e) => setCfg(Number(e.target.value))}
-                    className="w-full bg-black/45 border border-white/5 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#00f0ff]/40 font-mono text-center"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">Forced Seed:</label>
-                  <input 
-                    type="number" 
-                    placeholder="-1 (Randomized)" 
-                    value={seed === -1 ? '' : seed} 
-                    onChange={(e) => setSeed(e.target.value === '' ? -1 : Number(e.target.value))}
-                    className="w-full bg-black/45 border border-white/5 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#00f0ff]/40 font-mono text-center"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">Canvas Resolution:</label>
-                  <div className="text-gray-300 font-mono bg-black/45 border border-white/5 rounded-lg py-1.5 text-center">
-                    {width} × {height} px
-                  </div>
-                </div>
-
-                <div className="col-span-2 flex items-end">
-                  <p className="text-[10px] text-gray-500 leading-normal text-left">
-                    Tip: KSampler seed parameters are standard generators. Leaving seed empty invokes automatic GPU randomization routines.
+              {apiOnly ? (
+                <div className="glass rounded-2xl p-5 text-center text-gray-400 border border-white/5 shadow-inner">
+                  <p className="font-sans leading-relaxed text-xs">
+                    ⚙️ <span className="font-semibold text-gray-100 uppercase tracking-widest text-[10px] text-[#00f0ff]">{activeProvider.toUpperCase()} Cloud Parameters Enabled:</span> Sampling parameters, noise schedules, CFG overrides, and generation step matrices are controlled directly by the cloud API pipeline to secure optimized text-to-image speeds.
                   </p>
                 </div>
-              </div>
+              ) : (
+                <div className="glass rounded-2xl p-5 grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+                  
+                  <div className="space-y-1.5 col-span-2">
+                    <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">Negative Prompt:</label>
+                    <input 
+                      type="text" 
+                      value={negativePrompt} 
+                      onChange={(e) => setNegativePrompt(e.target.value)}
+                      className="w-full bg-black/45 border border-white/5 rounded-lg px-2.5 py-1.5 text-gray-300 focus:outline-none focus:border-[#00f0ff]/40 text-xs text-left"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">Generation Steps:</label>
+                    <input 
+                      type="number" 
+                      min="1" 
+                      max="60" 
+                      value={steps} 
+                      onChange={(e) => setSteps(Number(e.target.value))}
+                      className="w-full bg-black/45 border border-white/5 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#00f0ff]/40 font-mono text-center"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">CFG Classifier:</label>
+                    <input 
+                      type="number" 
+                      step="0.5" 
+                      min="1" 
+                      max="20" 
+                      value={cfg} 
+                      onChange={(e) => setCfg(Number(e.target.value))}
+                      className="w-full bg-black/45 border border-white/5 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#00f0ff]/40 font-mono text-center"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">Forced Seed:</label>
+                    <input 
+                      type="number" 
+                      placeholder="-1 (Randomized)" 
+                      value={seed === -1 ? '' : seed} 
+                      onChange={(e) => setSeed(e.target.value === '' ? -1 : Number(e.target.value))}
+                      className="w-full bg-black/45 border border-white/5 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-[#00f0ff]/40 font-mono text-center"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-gray-500 font-semibold uppercase tracking-wider text-[10px] block">Canvas Resolution:</label>
+                    <div className="text-gray-300 font-mono bg-black/45 border border-white/5 rounded-lg py-1.5 text-center">
+                      {width} × {height} px
+                    </div>
+                  </div>
+
+                  <div className="col-span-2 flex items-end">
+                    <p className="text-[10px] text-gray-500 leading-normal text-left">
+                      Tip: KSampler seed parameters are standard generators. Leaving seed empty invokes automatic GPU randomization routines.
+                    </p>
+                  </div>
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* Dynamic Quick Variations for the last generated asset */}
-        {lastGeneratedItem && (
+        {lastGeneratedItem && !apiOnly && (
           <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}

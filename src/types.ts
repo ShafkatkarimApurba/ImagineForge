@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type ProviderType = 'comfyui' | 'fal' | 'replicate' | 'custom' | 'xai' | 'cloudflare';
+export type ProviderType = 'fal' | 'replicate' | 'custom' | 'xai' | 'cloudflare';
 
 export type GenerationMode = 't2i' | 'i2i' | 'inpaint' | 't2v' | 'i2v';
 

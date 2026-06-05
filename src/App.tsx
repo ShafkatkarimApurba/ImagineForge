@@ -17,10 +17,11 @@ import {
   Compass,
   Cpu,
   Bookmark,
-  BellRing
+  BellRing,
+  RefreshCw
 } from 'lucide-react';
 import { ProviderType, ProviderConfig, GenerationMode, GenerationParams, MediaItem, GenerationProgress } from './types';
-import { getProviderAdapter } from './providers';
+import { getProviderAdapter, isApiOnlyProvider, validateProviderSelection, testAdapterConnection } from './providers';
 import ImageStudio from './components/ImageStudio';
 import VideoStudio from './components/VideoStudio';
 import InpaintStudio from './components/InpaintStudio';
@@ -29,13 +30,6 @@ import GalleryHistory from './components/GalleryHistory';
 import { motion, AnimatePresence } from 'motion/react';
 
 const INITIAL_PROVIDERS_CONFIG: Record<ProviderType, ProviderConfig> = {
-  comfyui: {
-    id: 'comfyui',
-    name: 'ComfyUI (Local Gaming Studio)',
-    url: 'http://127.0.0.1:8188',
-    status: 'idle',
-    isConfigured: false
-  },
   fal: {
     id: 'fal',
     name: 'Fal.ai (Cloud Studio)',
@@ -80,12 +74,13 @@ const INITIAL_PROVIDERS_CONFIG: Record<ProviderType, ProviderConfig> = {
 
 export default function App() {
   // Navigation
-  const [activeTab, setActiveTab] = useState<'image' | 'inpaint' | 'video'>('image');
+  const [activeTab, setActiveTab ] = useState<'image' | 'inpaint' | 'video'>('image');
   
   // Settings & configs
-  const [activeProvider, setActiveProvider] = useState<ProviderType>('comfyui');
+  const [activeProvider, setActiveProvider] = useState<ProviderType>('fal');
   const [providerConfigs, setProviderConfigs] = useState<Record<ProviderType, ProviderConfig>>(INITIAL_PROVIDERS_CONFIG);
   const [showSettings, setShowSettings] = useState(false);
+  const [isTestingConnection, setIsTestingConnection] = useState(false);
 
   // Gallery items state
   const [gallery, setGallery] = useState<MediaItem[]>([]);
@@ -117,6 +112,59 @@ export default function App() {
     }, 5000);
   };
 
+  // Dynamic heartbeat connection checking
+  const verifyActiveProviderHeartbeat = async (providerId: ProviderType, currentConfigs: Record<ProviderType, ProviderConfig>) => {
+    const config = currentConfigs[providerId];
+    if (!config) return;
+
+    // For third-party cloud APIs, only check if there is an api token key provided
+    if (!config.apiKey && providerId !== 'fal') {
+      setProviderConfigs(prev => ({
+        ...prev,
+        [providerId]: { ...prev[providerId], status: 'idle', isConfigured: false }
+      }));
+      return;
+    }
+
+    setIsTestingConnection(true);
+
+    try {
+      const res = await testAdapterConnection(providerId, config.url, config.apiKey);
+      setProviderConfigs(prev => ({
+        ...prev,
+        [providerId]: {
+          ...prev[providerId],
+          status: res.success ? 'connected' : 'error',
+          errorMessage: res.success ? undefined : res.message,
+          isConfigured: res.success
+        }
+      }));
+    } catch (e: any) {
+      setProviderConfigs(prev => ({
+        ...prev,
+        [providerId]: {
+          ...prev[providerId],
+          status: 'error',
+          errorMessage: e.message || 'Heartbeat rejected',
+          isConfigured: false
+        }
+      }));
+    } finally {
+      setIsTestingConnection(false);
+    }
+  };
+
+  // Tab change router with API-only limits validation helper
+  const handleTabClick = (tabId: 'image' | 'inpaint' | 'video') => {
+    const requestedMode = tabId === 'image' ? 't2i' : tabId === 'inpaint' ? 'inpaint' : 't2v';
+    const validation = validateProviderSelection(activeProvider, requestedMode);
+    if (!validation.allowed) {
+      showToast(validation.reason || "This workspace is not supported by your selected provider.", "error");
+      return;
+    }
+    setActiveTab(tabId);
+  };
+
   // Restore configurations & history from local disk
   useEffect(() => {
     try {
@@ -130,14 +178,31 @@ export default function App() {
       }
 
       const storedConfigs = localStorage.getItem('imagineforge_providers_config');
+      let currentConfigs = INITIAL_PROVIDERS_CONFIG;
       if (storedConfigs) {
-        setProviderConfigs(JSON.parse(storedConfigs));
+        currentConfigs = JSON.parse(storedConfigs);
+        setProviderConfigs(currentConfigs);
       }
 
       const storedProviderId = localStorage.getItem('imagineforge_active_provider_id');
-      if (storedProviderId) {
-        setActiveProvider(storedProviderId as ProviderType);
+      let activeId: ProviderType = 'fal';
+      if (storedProviderId && storedProviderId !== 'comfyui') {
+        activeId = storedProviderId as ProviderType;
+        setActiveProvider(activeId);
+      } else {
+        setActiveProvider('fal');
       }
+
+      // Check current active tab on load to make sure it matches
+      const initialMode = activeTab === 'image' ? 't2i' : activeTab === 'inpaint' ? 'inpaint' : 't2v';
+      if (!validateProviderSelection(activeId, initialMode).allowed) {
+        setActiveTab('image');
+      }
+
+      // Run dynamic heartbeat on load
+      setTimeout(() => {
+        verifyActiveProviderHeartbeat(activeId, currentConfigs);
+      }, 500);
     } catch (e) {
       console.warn('Persistence restore failed. Session running in local RAM context.', e);
     }
@@ -154,6 +219,12 @@ export default function App() {
         }
       };
       localStorage.setItem('imagineforge_providers_config', JSON.stringify(updated));
+      // If updating the active provider, run heartbeat on the updated config
+      if (id === activeProvider) {
+        setTimeout(() => {
+          verifyActiveProviderHeartbeat(id, updated);
+        }, 150);
+      }
       return updated;
     });
   };
@@ -163,6 +234,18 @@ export default function App() {
     setActiveProvider(id);
     localStorage.setItem('imagineforge_active_provider_id', id);
     showToast(`Active studio backend changed to ${id.toUpperCase()}`, 'info');
+
+    // Check if selecting API-only provider and currently on an unsupported tab, force transition
+    const requestedMode = activeTab === 'image' ? 't2i' : activeTab === 'inpaint' ? 'inpaint' : 't2v';
+    const validation = validateProviderSelection(id, requestedMode);
+    if (!validation.allowed) {
+      setActiveTab('image');
+      showToast(validation.reason || `Switched to Imagine Studio.`, 'info');
+    }
+
+    setTimeout(() => {
+      verifyActiveProviderHeartbeat(id, providerConfigs);
+    }, 150);
   };
 
   // Run core generation adapters asynchronously
@@ -202,7 +285,7 @@ export default function App() {
     } catch (err: any) {
       console.error('Task engine failure:', err);
       setProgress({ status: 'error', percent: 0, message: err.message });
-      showToast(err.message || 'Workflow processing crashed. Check ComfyUI server terminal logs.', 'error');
+      showToast(err.message || 'Workflow processing crashed. Please verify your selected provider settings.', 'error');
     } finally {
       setIsGenerating(false);
     }
@@ -254,7 +337,7 @@ export default function App() {
         {/* Tab categories switching Navigation */}
         <nav className="hidden md:flex bg-black/40 p-1 rounded-xl border border-white/5 text-[11px] font-bold uppercase tracking-wider">
           <button
-            onClick={() => setActiveTab('image')}
+            onClick={() => handleTabClick('image')}
             className={`px-4 py-1.5 rounded-lg flex items-center space-x-2 transition-all duration-200 cursor-pointer ${
               activeTab === 'image' 
                 ? 'bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20 font-bold' 
@@ -266,24 +349,32 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => setActiveTab('inpaint')}
+            onClick={() => handleTabClick('inpaint')}
             className={`px-4 py-1.5 rounded-lg flex items-center space-x-2 transition-all duration-200 cursor-pointer ${
               activeTab === 'inpaint' 
                 ? 'bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20 font-bold' 
-                : 'text-gray-400 hover:text-white hover:bg-white/5'
+                : isApiOnlyProvider(activeProvider)
+                  ? 'opacity-25 cursor-not-allowed text-gray-600'
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
             }`}
+            disabled={isApiOnlyProvider(activeProvider)}
+            title={isApiOnlyProvider(activeProvider) ? `${activeProvider.toUpperCase()} is API-only. Inpainting is disabled.` : 'Inpaint Workspace'}
           >
             <Paintbrush className="w-3.5 h-3.5" />
             <span>Inpaint Studio</span>
           </button>
 
           <button
-            onClick={() => setActiveTab('video')}
+            onClick={() => handleTabClick('video')}
             className={`px-4 py-1.5 rounded-lg flex items-center space-x-2 transition-all duration-200 cursor-pointer ${
               activeTab === 'video' 
                 ? 'bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20 font-bold' 
-                : 'text-gray-400 hover:text-white hover:bg-white/5'
+                : isApiOnlyProvider(activeProvider)
+                  ? 'opacity-25 cursor-not-allowed text-gray-600'
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
             }`}
+            disabled={isApiOnlyProvider(activeProvider)}
+            title={isApiOnlyProvider(activeProvider) ? `${activeProvider.toUpperCase()} is API-only. Video Studio is disabled.` : 'Video Studio'}
           >
             <Film className="w-3.5 h-3.5" />
             <span>Video Studio</span>
@@ -292,16 +383,36 @@ export default function App() {
 
         {/* Right tools (Status indicator + settings entry) */}
         <div className="flex items-center space-x-5">
-          <div className="hidden sm:flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1">
-            <div className="status-dot"></div>
-            <span className="text-[10px] font-semibold uppercase tracking-tight text-[#00f0ff]/80">
-              {activeProvider === 'comfyui' ? 'ComfyUI: Connected (Local)' : `${activeProvider.toUpperCase()}: Ready`}
+          {/* Dynamic Provider Status Indicator */}
+          <div 
+            onClick={() => verifyActiveProviderHeartbeat(activeProvider, providerConfigs)}
+            className="group hidden sm:flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 cursor-pointer hover:bg-white/10 transition-all select-none"
+            title={`${providerConfigs[activeProvider]?.name || activeProvider} pulse heartbeat checker. Click to verify again.`}
+          >
+            {isTestingConnection ? (
+              <RefreshCw className="w-3 h-3 text-[#00f0ff] animate-spin" />
+            ) : providerConfigs[activeProvider]?.status === 'connected' ? (
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+            ) : providerConfigs[activeProvider]?.status === 'error' ? (
+              <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+            ) : (
+              <span className="h-2 w-2 rounded-full bg-amber-400" />
+            )}
+            <span className="text-[10px] font-semibold uppercase tracking-tight">
+              {activeProvider.toUpperCase()}:{' '}
+              <span className={
+                providerConfigs[activeProvider]?.status === 'connected' 
+                  ? 'text-emerald-400 font-bold' 
+                  : providerConfigs[activeProvider]?.status === 'error' 
+                    ? 'text-red-400 font-bold' 
+                    : 'text-amber-400 font-bold'
+              }>
+                {isTestingConnection ? 'Testing...' : providerConfigs[activeProvider]?.status === 'connected' ? 'CONNECTED' : providerConfigs[activeProvider]?.status === 'error' ? 'OFFLINE' : 'PENDING'}
+              </span>
             </span>
-          </div>
-
-          <div className="hidden lg:flex items-center gap-4 text-[10px] font-semibold uppercase tracking-wider font-mono text-white/50">
-            <span>RTX 4080: <span className="text-[#00f0ff]">42°C</span></span>
-            <span>VRAM: <span className="text-[#00f0ff]">6.2 / 16 GB</span></span>
           </div>
 
           <button
@@ -463,22 +574,36 @@ export default function App() {
       {/* Simple mobile tabs footer bar */}
       <footer className="md:hidden sticky bottom-0 left-0 right-0 z-40 bg-[#07070d]/95 backdrop-blur-2xl border-t border-white/5 py-3 p-4 flex justify-around text-[10px] font-bold uppercase select-none">
         <button
-          onClick={() => setActiveTab('image')}
+          onClick={() => handleTabClick('image')}
           className={`flex flex-col items-center space-y-1 ${activeTab === 'image' ? 'text-[#00f0ff]' : 'text-gray-500'}`}
         >
           <ImageIcon className="w-4.5 h-4.5" />
           <span>Imagine</span>
         </button>
         <button
-          onClick={() => setActiveTab('inpaint')}
-          className={`flex flex-col items-center space-y-1 ${activeTab === 'inpaint' ? 'text-[#00f0ff]' : 'text-gray-500'}`}
+          onClick={() => handleTabClick('inpaint')}
+          className={`flex flex-col items-center space-y-1 ${
+            activeTab === 'inpaint' 
+              ? 'text-[#00f0ff]' 
+              : isApiOnlyProvider(activeProvider)
+                ? 'opacity-20 cursor-not-allowed text-gray-700'
+                : 'text-gray-500 hover:text-white'
+          }`}
+          disabled={isApiOnlyProvider(activeProvider)}
         >
           <Paintbrush className="w-4.5 h-4.5" />
           <span>Inpaint</span>
         </button>
         <button
-          onClick={() => setActiveTab('video')}
-          className={`flex flex-col items-center space-y-1 ${activeTab === 'video' ? 'text-[#00f0ff]' : 'text-gray-500'}`}
+          onClick={() => handleTabClick('video')}
+          className={`flex flex-col items-center space-y-1 ${
+            activeTab === 'video' 
+              ? 'text-[#00f0ff]' 
+              : isApiOnlyProvider(activeProvider)
+                ? 'opacity-20 cursor-not-allowed text-gray-700'
+                : 'text-gray-500 hover:text-white'
+          }`}
+          disabled={isApiOnlyProvider(activeProvider)}
         >
           <Film className="w-4.5 h-4.5" />
           <span>Video</span>

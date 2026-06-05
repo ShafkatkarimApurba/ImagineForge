@@ -132,7 +132,6 @@ export default function SettingsDrawer({
                     <div className="flex items-start justify-between">
                       <div className="flex items-start space-x-3" onClick={() => onChangeProvider(config.id)}>
                         <div className={`p-2.5 rounded-lg transition-all ${isActive ? 'bg-[#00f0ff]/15 text-[#00f0ff]' : 'bg-white/5 text-gray-400'}`}>
-                          {config.id === 'comfyui' && <Cpu className="w-4 h-4" />}
                           {config.id === 'fal' && <CloudLightning className="w-4 h-4" />}
                           {config.id === 'replicate' && <Globe className="w-4 h-4" />}
                           {config.id === 'custom' && <Terminal className="w-4 h-4" />}
@@ -170,10 +169,8 @@ export default function SettingsDrawer({
                           value={config.url}
                           onChange={(e) => onUpdateConfig(config.id, { url: e.target.value })}
                           className="w-full bg-black/45 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-gray-300 focus:outline-none focus:border-[#00f0ff]/40 font-mono"
-                          placeholder={
-                            config.id === 'comfyui' 
-                              ? 'http://127.0.0.1:8188' 
-                              : config.id === 'xai'
+                           placeholder={
+                            config.id === 'xai'
                               ? 'https://api.x.ai/v1'
                               : config.id === 'cloudflare'
                               ? 'https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/run/@cf/bytedance/stable-diffusion-xl-lightning'
@@ -192,20 +189,18 @@ export default function SettingsDrawer({
                         )}
                       </div>
 
-                      {config.id !== 'comfyui' && (
-                        <div>
-                          <label className="block text-[10px] font-semibold text-gray-500 uppercase tracking-widest mb-1">
-                            API token / secrets
-                          </label>
-                          <input
-                            type="password"
-                            value={config.apiKey || ''}
-                            onChange={(e) => onUpdateConfig(config.id, { apiKey: e.target.value })}
-                            className="w-full bg-black/45 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-gray-300 focus:outline-none focus:border-[#00f0ff]/40 font-mono"
-                            placeholder="Enter Cloud API Token Key"
-                          />
-                        </div>
-                      )}
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-500 uppercase tracking-widest mb-1">
+                          API token / secrets
+                        </label>
+                        <input
+                          type="password"
+                          value={config.apiKey || ''}
+                          onChange={(e) => onUpdateConfig(config.id, { apiKey: e.target.value })}
+                          className="w-full bg-black/45 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-gray-300 focus:outline-none focus:border-[#00f0ff]/40 font-mono"
+                          placeholder="Enter Cloud API Token Key"
+                        />
+                      </div>
 
                       {/* Action buttons inside drawer cards */}
                       <div className="flex justify-between items-center pt-1.5">
@@ -248,8 +243,7 @@ export default function SettingsDrawer({
 
         {/* Closing notes */}
         <div className="pt-6 border-t border-white/10 text-center text-[10px] text-gray-500 leading-normal">
-          <p>Local Gaming Laptop? Keep ComfyUI loaded on port <span className="text-[#00f0ff] font-bold">8188</span> with CORS enabled.</p>
-          <p className="mt-1 text-gray-600">"Never give up on your hopes." — Hope Theory</p>
+          <p className="mt-1 text-gray-400 font-sans">"Never give up on your hopes." — Hope Theory</p>
         </div>
       </motion.div>
     </div>
