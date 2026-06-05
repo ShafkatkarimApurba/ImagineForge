@@ -335,7 +335,7 @@ export default function InpaintStudio({
               <ImageIcon className="w-12 h-12 text-[#00f0ff]/40 mx-auto mb-4" />
               <h3 className="text-white font-medium mb-1.5">No Base Canvas Photo</h3>
               <p className="text-xs text-gray-400 mb-6">
-                Upload a portrait or frame, then draw masks over objects you want Hope Theory AI to redesign.
+                Upload a portrait or frame, then brush over the exact areas you want the model to redesign or edit based on your prompt.
               </p>
               
               <div className="flex flex-col space-y-2">

@@ -5,6 +5,7 @@
 
 import { ProviderAdapter } from './provider-interface';
 import { GenerationMode, GenerationParams, MediaItem, GenerationProgress } from '../types';
+import { safeFetch } from './proxy-fetch';
 
 export class XAIAdapter implements ProviderAdapter {
   id = 'xai' as const;
@@ -17,7 +18,7 @@ export class XAIAdapter implements ProviderAdapter {
     const resolvedUrl = url || 'https://api.x.ai/v1';
     try {
       // Test the endpoint via calling a quick retrieve/list models or a lightweight ping
-      const response = await fetch(`${resolvedUrl.replace(/\/$/, '')}/models`, {
+      const response = await safeFetch(`${resolvedUrl.replace(/\/$/, '')}/models`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${apiKey}`,
@@ -61,13 +62,13 @@ export class XAIAdapter implements ProviderAdapter {
         response_format: "url"
       };
 
-      const response = await fetch(endpoint, {
+      const response = await safeFetch(endpoint, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${config.apiKey}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify(requestBody)
+        body: requestBody
       });
 
       if (!response.ok) {

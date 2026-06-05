@@ -42,6 +42,30 @@ export default function VideoStudio({
   const [steps, setSteps] = useState(25);
   const [cfg, setCfg] = useState(6.0);
 
+  // Magic prompt state
+  const [isExpandingPrompt, setIsExpandingPrompt] = useState(false);
+
+  const handleMagicPrompt = async () => {
+    if (!prompt.trim() || isExpandingPrompt) return;
+    setIsExpandingPrompt(true);
+    try {
+      const res = await fetch('/api/magic-prompt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt })
+      });
+      if (!res.ok) throw new Error('API expansion failure');
+      const data = await res.json();
+      if (data.expandedPrompt) {
+        setPrompt(data.expandedPrompt);
+      }
+    } catch (err) {
+      console.error("Magic Prompt expansion failed:", err);
+    } finally {
+      setIsExpandingPrompt(false);
+    }
+  };
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -210,12 +234,37 @@ export default function VideoStudio({
           {/* Prompt Entry */}
           <div className="space-y-2 text-left">
             <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider">Cinematic Prompt:</label>
-            <textarea
-              className="w-full h-24 p-3 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#00f0ff]/50 transition-all font-sans resize-none text-left"
-              placeholder="e.g. 'cinematic close up of a majestic dragon flying over burning lava mountain, dramatic sparks, slow motion cinematic, wan 2.1 rendering'"
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-            />
+            <div className="relative pb-10 bg-black/40 border border-white/10 rounded-xl overflow-hidden focus-within:border-[#00f0ff]/50 transition-all p-1">
+              <textarea
+                className="w-full h-24 p-2 bg-transparent border-0 text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-0 transition-all font-sans resize-none text-left"
+                placeholder="e.g. 'cinematic close up of a majestic dragon flying over burning lava mountain, dramatic sparks, slow motion cinematic, wan 2.1 rendering'"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+              />
+              
+              {/* Magic Prompt trigger overlay */}
+              <div className="absolute bottom-1.5 left-2 z-10">
+                <button
+                  type="button"
+                  onClick={handleMagicPrompt}
+                  disabled={isExpandingPrompt || !prompt.trim()}
+                  className="px-2.5 py-1 text-[10px] font-semibold bg-[#00f0ff]/10 hover:bg-[#00f0ff]/20 text-[#00f0ff] border border-[#00f0ff]/20 rounded-lg flex items-center space-x-1 transition-all cursor-pointer disabled:opacity-40 disabled:hover:bg-[#00f0ff]/10 select-none"
+                  title="Expand simple input into detailed cinematic prompt"
+                >
+                  {isExpandingPrompt ? (
+                    <>
+                      <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                      <span>Expanding...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-2.5 h-2.5" />
+                      <span>Magic Prompt</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="space-y-2 text-left">

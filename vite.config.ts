@@ -6,6 +6,15 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
+    define: {
+      'process.env': {
+        FAL_API_KEY: process.env.FAL_API_KEY || process.env.FAL_KEY || '',
+        FAL_KEY: process.env.FAL_KEY || process.env.FAL_API_KEY || '',
+        REPLICATE_API_TOKEN: process.env.REPLICATE_API_TOKEN || '',
+        XAI_API_KEY: process.env.XAI_API_KEY || process.env.XAI_KEY || '',
+        CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_KEY || '',
+      }
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

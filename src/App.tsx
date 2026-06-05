@@ -34,7 +34,7 @@ const INITIAL_PROVIDERS_CONFIG: Record<ProviderType, ProviderConfig> = {
     id: 'fal',
     name: 'Fal.ai (Cloud Studio)',
     url: 'https://queue.fal.run',
-    apiKey: '',
+    apiKey: (typeof process !== 'undefined' && process.env && (process.env.FAL_API_KEY || process.env.FAL_KEY)) || '',
     status: 'idle',
     isConfigured: false
   },
@@ -42,7 +42,7 @@ const INITIAL_PROVIDERS_CONFIG: Record<ProviderType, ProviderConfig> = {
     id: 'replicate',
     name: 'Replicate (Cloud Studio)',
     url: 'https://api.replicate.com',
-    apiKey: '',
+    apiKey: (typeof process !== 'undefined' && process.env && process.env.REPLICATE_API_TOKEN) || '',
     status: 'idle',
     isConfigured: false
   },
@@ -58,7 +58,7 @@ const INITIAL_PROVIDERS_CONFIG: Record<ProviderType, ProviderConfig> = {
     id: 'xai',
     name: 'xAI Grok Studio',
     url: 'https://api.x.ai/v1',
-    apiKey: '',
+    apiKey: (typeof process !== 'undefined' && process.env && process.env.XAI_API_KEY) || '',
     status: 'idle',
     isConfigured: false
   },
@@ -66,7 +66,7 @@ const INITIAL_PROVIDERS_CONFIG: Record<ProviderType, ProviderConfig> = {
     id: 'cloudflare',
     name: 'Cloudflare AI / Gateway',
     url: 'https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/run/@cf/bytedance/stable-diffusion-xl-lightning',
-    apiKey: '',
+    apiKey: (typeof process !== 'undefined' && process.env && process.env.CLOUDFLARE_API_TOKEN) || '',
     status: 'idle',
     isConfigured: false
   }
@@ -81,6 +81,26 @@ export default function App() {
   const [providerConfigs, setProviderConfigs] = useState<Record<ProviderType, ProviderConfig>>(INITIAL_PROVIDERS_CONFIG);
   const [showSettings, setShowSettings] = useState(false);
   const [isTestingConnection, setIsTestingConnection] = useState(false);
+
+  // Default Generation Presets
+  const [defaultAspect, setDefaultAspect] = useState<'1:1' | '16:9' | '9:16' | '4:3'>(() => {
+    return (localStorage.getItem('imagineforge_default_aspect') as '1:1' | '16:9' | '9:16' | '4:3') || '1:1';
+  });
+  const [defaultWidth, setDefaultWidth] = useState<number>(() => {
+    return Number(localStorage.getItem('imagineforge_default_width')) || 1024;
+  });
+  const [defaultHeight, setDefaultHeight] = useState<number>(() => {
+    return Number(localStorage.getItem('imagineforge_default_height')) || 1024;
+  });
+
+  const handleSaveDefaults = (aspect: '1:1' | '16:9' | '9:16' | '4:3', w: number, h: number) => {
+    setDefaultAspect(aspect);
+    setDefaultWidth(w);
+    setDefaultHeight(h);
+    localStorage.setItem('imagineforge_default_aspect', aspect);
+    localStorage.setItem('imagineforge_default_width', String(w));
+    localStorage.setItem('imagineforge_default_height', String(h));
+  };
 
   // Gallery items state
   const [gallery, setGallery] = useState<MediaItem[]>([]);
@@ -178,10 +198,28 @@ export default function App() {
       }
 
       const storedConfigs = localStorage.getItem('imagineforge_providers_config');
-      let currentConfigs = INITIAL_PROVIDERS_CONFIG;
+      let currentConfigs = { ...INITIAL_PROVIDERS_CONFIG };
       if (storedConfigs) {
-        currentConfigs = JSON.parse(storedConfigs);
-        setProviderConfigs(currentConfigs);
+        try {
+          const parsed = JSON.parse(storedConfigs);
+          const merged = { ...INITIAL_PROVIDERS_CONFIG };
+          Object.keys(parsed).forEach((k) => {
+            const pk = k as ProviderType;
+            if (parsed[pk]) {
+              merged[pk] = {
+                ...merged[pk],
+                ...parsed[pk],
+                apiKey: parsed[pk].apiKey || merged[pk].apiKey || ''
+              };
+            }
+          });
+          currentConfigs = merged;
+          setProviderConfigs(currentConfigs);
+        } catch (e) {
+          setProviderConfigs(INITIAL_PROVIDERS_CONFIG);
+        }
+      } else {
+        setProviderConfigs(INITIAL_PROVIDERS_CONFIG);
       }
 
       const storedProviderId = localStorage.getItem('imagineforge_active_provider_id');
@@ -285,7 +323,7 @@ export default function App() {
     } catch (err: any) {
       console.error('Task engine failure:', err);
       setProgress({ status: 'error', percent: 0, message: err.message });
-      showToast(err.message || 'Workflow processing crashed. Please verify your selected provider settings.', 'error');
+      showToast(err.message || 'Generation failed. Please verify your selected API provider endpoint and token key in settings.', 'error');
     } finally {
       setIsGenerating(false);
     }
@@ -328,8 +366,8 @@ export default function App() {
             </div>
           </div>
           <div className="text-left">
-            <span className="text-sm font-bold tracking-widest text-white uppercase">
-              IMAGINEFORGE <span className="opacity-40">BY HOPE THEORY</span>
+            <span className="text-sm font-black tracking-widest text-white uppercase flex items-center gap-1.5">
+              IMAGINEFORGE <span className="text-[10px] text-cyan-400 font-mono tracking-normal bg-cyan-950/50 px-2 py-0.5 rounded border border-cyan-800/30 uppercase">Uncensored</span>
             </span>
           </div>
         </div>
@@ -345,7 +383,7 @@ export default function App() {
             }`}
           >
             <ImageIcon className="w-3.5 h-3.5" />
-            <span>Imagine Studio</span>
+            <span>Imagine (T2I / I2I)</span>
           </button>
 
           <button
@@ -358,10 +396,10 @@ export default function App() {
                   : 'text-gray-400 hover:text-white hover:bg-white/5'
             }`}
             disabled={shouldTriggerRestrictedUi(activeProvider)}
-            title={shouldTriggerRestrictedUi(activeProvider) ? `${activeProvider.toUpperCase()} is API-only. Inpainting is disabled.` : 'Inpaint Workspace'}
+            title={shouldTriggerRestrictedUi(activeProvider) ? `${activeProvider.toUpperCase()} is API-only. Inpainting is disabled.` : 'Edit / Inpaint Base Canvas'}
           >
             <Paintbrush className="w-3.5 h-3.5" />
-            <span>Inpaint Studio</span>
+            <span>Edit / Inpaint</span>
           </button>
 
           <button
@@ -374,7 +412,7 @@ export default function App() {
                   : 'text-gray-400 hover:text-white hover:bg-white/5'
             }`}
             disabled={shouldTriggerRestrictedUi(activeProvider)}
-            title={shouldTriggerRestrictedUi(activeProvider) ? `${activeProvider.toUpperCase()} is API-only. Video Studio is disabled.` : 'Video Studio'}
+            title={shouldTriggerRestrictedUi(activeProvider) ? `${activeProvider.toUpperCase()} is API-only. Video Studio is disabled.` : 'Video Generation'}
           >
             <Film className="w-3.5 h-3.5" />
             <span>Video Studio</span>
@@ -439,6 +477,9 @@ export default function App() {
               isGenerating={isGenerating}
               onLoadReference={(url) => setSelectedInitImage(url)}
               lastGeneratedItem={lastGenerated}
+              defaultAspect={defaultAspect}
+              defaultWidth={defaultWidth}
+              defaultHeight={defaultHeight}
             />
           )}
 
@@ -484,8 +525,8 @@ export default function App() {
                     </div>
                   </div>
 
-                  <h3 className="text-sm font-semibold tracking-wide uppercase text-white font-sans">
-                    Hope Theory Renderer Active
+                   <h3 className="text-sm font-semibold tracking-wide uppercase text-white font-sans">
+                    Secure API Model Engine Active
                   </h3>
                   
                   {/* Dynamic percentage */}
@@ -503,9 +544,9 @@ export default function App() {
                     />
                   </div>
 
-                  {/* Dynamic stream logs from comfy websocket */}
-                  <p className="text-[11px] font-mono text-gray-400 mt-4 h-8 flex items-center text-center line-clamp-1 italic px-2">
-                    {progress.message || 'Queued pipeline on gaming hardware...'}
+                  {/* Dynamic stream logs from API adapters */}
+                  <p className="text-[11px] font-mono text-cyan-400/80 mt-4 h-8 flex items-center text-center line-clamp-1 italic px-2">
+                    {progress.message || 'Dispatching uncensored core payload to API models...'}
                   </p>
                 </div>
               </motion.div>
@@ -545,6 +586,10 @@ export default function App() {
             activeProviderId={activeProvider}
             onChangeProvider={handleChangeProvider}
             onUpdateConfig={handleUpdateConfig}
+            defaultAspect={defaultAspect}
+            defaultWidth={defaultWidth}
+            defaultHeight={defaultHeight}
+            onSaveDefaults={handleSaveDefaults}
             onClose={() => setShowSettings(false)}
           />
         )}

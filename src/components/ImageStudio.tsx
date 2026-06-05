@@ -29,6 +29,9 @@ interface ImageStudioProps {
   isGenerating: boolean;
   onLoadReference: (url: string) => void;
   lastGeneratedItem?: MediaItem;
+  defaultAspect: '1:1' | '16:9' | '9:16' | '4:3';
+  defaultWidth: number;
+  defaultHeight: number;
 }
 
 export default function ImageStudio({
@@ -36,7 +39,10 @@ export default function ImageStudio({
   onGenerate,
   isGenerating,
   onLoadReference,
-  lastGeneratedItem
+  lastGeneratedItem,
+  defaultAspect,
+  defaultWidth,
+  defaultHeight
 }: ImageStudioProps) {
   const apiOnly = shouldTriggerRestrictedUi(activeProvider);
 
@@ -58,15 +64,46 @@ export default function ImageStudio({
   const [refImage, setRefImage] = useState<string | null>(null);
   
   // Model hyperparameters
-  const [width, setWidth] = useState(1024);
-  const [height, setHeight] = useState(1024);
+  const [width, setWidth] = useState(defaultWidth);
+  const [height, setHeight] = useState(defaultHeight);
   const [steps, setSteps] = useState(25);
   const [cfg, setCfg] = useState(7.0);
   const [denoise, setDenoise] = useState(0.65);
   const [seed, setSeed] = useState(-1);
-  const [aspect, setAspect] = useState<'1:1' | '16:9' | '9:16' | '4:3'>('1:1');
+  const [aspect, setAspect] = useState<'1:1' | '16:9' | '9:16' | '4:3'>(defaultAspect);
   const [presetModel, setPresetModel] = useState<string>('flux-schnell');
   const [batchSize, setBatchSize] = useState<number>(1);
+
+  // Magic prompt state
+  const [isExpandingPrompt, setIsExpandingPrompt] = useState(false);
+
+  // Synchronize when global default settings are updated
+  useEffect(() => {
+    setAspect(defaultAspect);
+    setWidth(defaultWidth);
+    setHeight(defaultHeight);
+  }, [defaultAspect, defaultWidth, defaultHeight]);
+
+  const handleMagicPrompt = async () => {
+    if (!prompt.trim() || isExpandingPrompt) return;
+    setIsExpandingPrompt(true);
+    try {
+      const res = await fetch('/api/magic-prompt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt })
+      });
+      if (!res.ok) throw new Error('API expansion failure');
+      const data = await res.json();
+      if (data.expandedPrompt) {
+        setPrompt(data.expandedPrompt);
+      }
+    } catch (err) {
+      console.error("Magic Prompt expansion failed:", err);
+    } finally {
+      setIsExpandingPrompt(false);
+    }
+  };
 
   // Multi-ref and instant options config
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -202,7 +239,7 @@ export default function ImageStudio({
           </div>
 
           {/* Prime Input Prompt Form */}
-          <div className="relative">
+          <div className="relative pb-10">
             <textarea
               className="w-full h-32 bg-transparent text-white placeholder-gray-500 text-sm md:text-base border-0 focus:ring-0 focus:outline-none resize-none font-sans leading-relaxed pt-2"
               placeholder="What are we imagining today, Director? Describe the lighting, style, detail, mood..."
@@ -210,8 +247,31 @@ export default function ImageStudio({
               onChange={(e) => setPrompt(e.target.value)}
             />
             
+            {/* Magic Prompt trigger overlay */}
+            <div className="absolute bottom-1.5 left-2">
+              <button
+                type="button"
+                onClick={handleMagicPrompt}
+                disabled={isExpandingPrompt || !prompt.trim()}
+                className="px-3 py-1.5 text-[10px] sm:text-xs font-semibold bg-[#00f0ff]/10 hover:bg-[#00f0ff]/20 text-[#00f0ff] border border-[#00f0ff]/20 rounded-lg flex items-center space-x-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:hover:bg-[#00f0ff]/10 select-none"
+                title="Expand simple input into detailed cinematic prompt"
+              >
+                {isExpandingPrompt ? (
+                  <>
+                    <RefreshCw className="w-3 h-3 animate-spin" />
+                    <span>Expanding...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Magic Prompt</span>
+                  </>
+                )}
+              </button>
+            </div>
+
             {/* Keyboard hint bottom overlay */}
-            <div className="absolute bottom-1 right-2 hidden sm:flex items-center space-x-1.5 text-[10px] text-gray-500">
+            <div className="absolute bottom-1.5 right-2 hidden sm:flex items-center space-x-1.5 text-[10px] text-gray-500">
               <kbd className="px-1.5 py-0.5 bg-white/5 border border-white/10 rounded font-mono">⌘</kbd>
               <span>+</span>
               <kbd className="px-1.5 py-0.5 bg-white/5 border border-white/10 rounded font-mono">Enter</kbd>
@@ -337,7 +397,7 @@ export default function ImageStudio({
               {apiOnly ? (
                 <div className="glass rounded-2xl p-5 text-center text-gray-400 border border-white/5 shadow-inner">
                   <p className="font-sans leading-relaxed text-xs">
-                    ⚙️ <span className="font-semibold text-gray-100 uppercase tracking-widest text-[10px] text-[#00f0ff]">{activeProvider.toUpperCase()} Cloud Parameters Enabled:</span> Sampling parameters, noise schedules, CFG overrides, and generation step matrices are controlled directly by the cloud API pipeline to secure optimized text-to-image speeds.
+                    ⚙️ <span className="font-semibold text-gray-100 uppercase tracking-widest text-[10px] text-[#00f0ff]">{activeProvider.toUpperCase()} Mode Active:</span> Your raw uncensored model pipeline is controlled directly by your cloud key to prioritize absolute maximum native API speeds and freedom.
                   </p>
                 </div>
               ) : (
@@ -425,7 +485,7 @@ export default function ImageStudio({
 
                   <div className="col-span-2 flex items-end">
                     <p className="text-[10px] text-gray-500 leading-normal text-left">
-                      Tip: KSampler seed parameters are standard generators. Leaving seed empty invokes automatic GPU randomization routines.
+                      Tip: Leaving the seed path empty (-1) invokes automatic API backend model randomization routines for varied creations on each run.
                     </p>
                   </div>
                 </div>

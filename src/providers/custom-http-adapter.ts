@@ -5,6 +5,7 @@
 
 import { ProviderAdapter } from './provider-interface';
 import { GenerationMode, GenerationParams, MediaItem, GenerationProgress } from '../types';
+import { safeFetch } from './proxy-fetch';
 
 export class CustomHTTPAdapter implements ProviderAdapter {
   id = 'custom' as const;
@@ -16,13 +17,13 @@ export class CustomHTTPAdapter implements ProviderAdapter {
     }
     try {
       // Send a lightweight POST or GET validation ping to verify CORS and host availability
-      const response = await fetch(url, {
+      const response = await safeFetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(apiKey ? { 'Authorization': `Bearer ${apiKey}` } : {}),
         },
-        body: JSON.stringify({ prompt: "ping", test: true })
+        body: { prompt: "ping", test: true }
       });
       
       if (response.ok || response.status === 400 || response.status === 415 || response.status === 404) {
@@ -74,13 +75,13 @@ export class CustomHTTPAdapter implements ProviderAdapter {
         seed: params.seed
       };
 
-      const response = await fetch(config.url, {
+      const response = await safeFetch(config.url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(config.apiKey ? { 'Authorization': `Bearer ${config.apiKey}` } : {}),
         },
-        body: JSON.stringify(requestBody)
+        body: requestBody
       });
 
       if (!response.ok) {

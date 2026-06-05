@@ -5,6 +5,7 @@
 
 import { ProviderAdapter } from './provider-interface';
 import { GenerationMode, GenerationParams, MediaItem, GenerationProgress } from '../types';
+import { safeFetch } from './proxy-fetch';
 
 export class CloudflareAdapter implements ProviderAdapter {
   id = 'cloudflare' as const;
@@ -21,13 +22,13 @@ export class CloudflareAdapter implements ProviderAdapter {
     try {
       // Test with a lightweight model execution or connection verify
       // Let's send a request and see if we get a response (even a 400 bad schema from Cloudflare is a success of token auth)
-      const response = await fetch(url, {
+      const response = await safeFetch(url, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ prompt: 'handshake' }),
+        body: { prompt: 'handshake' },
       });
       
       if (response.ok || response.status === 400 || response.status === 422) {
@@ -85,13 +86,13 @@ export class CloudflareAdapter implements ProviderAdapter {
 
       onProgress({ status: 'generating', percent: 50, message: 'Cloudflare rendering image pipeline...' });
 
-      const response = await fetch(config.url, {
+      const response = await safeFetch(config.url, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${config.apiKey}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(payload),
+        body: payload,
       });
 
       if (!response.ok) {

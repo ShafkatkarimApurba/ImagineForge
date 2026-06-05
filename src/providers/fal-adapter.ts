@@ -5,19 +5,21 @@
 
 import { ProviderAdapter } from './provider-interface';
 import { GenerationMode, GenerationParams, MediaItem, GenerationProgress } from '../types';
+import { safeFetch } from './proxy-fetch';
 
 export class FalAdapter implements ProviderAdapter {
   id = 'fal' as const;
   name = 'Fal.ai (Cloud Studio)';
 
   async testConnection(url: string, apiKey?: string): Promise<{ success: boolean; message: string }> {
-    if (!apiKey) {
+    const activeApiKey = apiKey || (typeof process !== 'undefined' && process.env && (process.env.FAL_API_KEY || process.env.FAL_KEY)) || '';
+    if (!activeApiKey) {
       return { success: false, message: 'FAL API Key is required to connect to Fal Cloud Studio.' };
     }
     try {
-      const response = await fetch('https://queue.fal.run/fal-ai/flux/dev/v2/history?limit=1', {
+      const response = await safeFetch('https://queue.fal.run/fal-ai/flux/dev/v2/history?limit=1', {
         headers: {
-          'Authorization': `Key ${apiKey}`,
+          'Authorization': `Key ${activeApiKey}`,
           'Content-Type': 'application/json',
         }
       });
@@ -37,7 +39,8 @@ export class FalAdapter implements ProviderAdapter {
     config: { url: string; apiKey?: string },
     onProgress: (p: GenerationProgress) => void
   ): Promise<MediaItem> {
-    if (!config.apiKey) {
+    const activeApiKey = config.apiKey || (typeof process !== 'undefined' && process.env && (process.env.FAL_API_KEY || process.env.FAL_KEY)) || '';
+    if (!activeApiKey) {
       throw new Error('FAL Cloud requests require a valid FAL API Key in settings.');
     }
 
@@ -96,14 +99,14 @@ export class FalAdapter implements ProviderAdapter {
 
     try {
       // 1. Submit to queue
-      const subRes = await fetch(`https://queue.fal.run/${endpoint}`, {
+      const subRes = await safeFetch(`https://queue.fal.run/${endpoint}`, {
         method: 'POST',
         headers: {
-          'Authorization': `Key ${config.apiKey}`,
+          'Authorization': `Key ${activeApiKey}`,
           'Content-Type': 'application/json',
           'Accept': 'application/json'
         },
-        body: JSON.stringify(payload)
+        body: payload
       });
 
       if (!subRes.ok) {
@@ -130,8 +133,8 @@ export class FalAdapter implements ProviderAdapter {
 
       while (!isCompleted && checkAttempts < 100) {
         checkAttempts++;
-        const statusRes = await fetch(`https://queue.fal.run/${endpoint}/requests/${requestId}`, {
-          headers: { 'Authorization': `Key ${config.apiKey}` }
+        const statusRes = await safeFetch(`https://queue.fal.run/${endpoint}/requests/${requestId}`, {
+          headers: { 'Authorization': `Key ${activeApiKey}` }
         });
 
         if (statusRes.ok) {
@@ -152,8 +155,8 @@ export class FalAdapter implements ProviderAdapter {
             isCompleted = true;
             finalData = statusObj.logs || statusObj;
             // Fetch final result
-            const resData = await fetch(`https://queue.fal.run/${endpoint}/requests/${requestId}/status`, {
-              headers: { 'Authorization': `Key ${config.apiKey}` }
+            const resData = await safeFetch(`https://queue.fal.run/${endpoint}/requests/${requestId}/status`, {
+              headers: { 'Authorization': `Key ${activeApiKey}` }
             });
             const actualResult = await resData.json();
             

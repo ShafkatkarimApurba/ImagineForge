@@ -5,6 +5,7 @@
 
 import { ProviderAdapter } from './provider-interface';
 import { GenerationMode, GenerationParams, MediaItem, GenerationProgress } from '../types';
+import { safeFetch } from './proxy-fetch';
 
 export class ReplicateAdapter implements ProviderAdapter {
   id = 'replicate' as const;
@@ -16,7 +17,7 @@ export class ReplicateAdapter implements ProviderAdapter {
     }
     try {
       // Small verification command to Replicate models API
-      const response = await fetch('https://api.replicate.com/v1/collections/featured', {
+      const response = await safeFetch('https://api.replicate.com/v1/collections/featured', {
         headers: {
           'Authorization': `Token ${apiKey}`,
           'Content-Type': 'application/json',
@@ -96,18 +97,18 @@ export class ReplicateAdapter implements ProviderAdapter {
       const modelSlug = versionId.includes('/') ? versionId : `models/${versionId}`;
       const submitEndpoint = `https://api.replicate.com/v1/predictions`;
 
-      const response = await fetch(submitEndpoint, {
+      const response = await safeFetch(submitEndpoint, {
         method: 'POST',
         headers: {
           'Authorization': `Token ${config.apiKey}`,
           'Content-Type': 'application/json',
           'Prefer': 'wait=5' // block for 5 seconds for rapid generations
         },
-        body: JSON.stringify({
+        body: {
           version: versionId.includes('/') ? undefined : versionId, // some workflows require direct model string
           model: versionId.includes('/') ? versionId : undefined,
           input: inputPayload
-        })
+        }
       });
 
       if (!response.ok) {
@@ -133,7 +134,7 @@ export class ReplicateAdapter implements ProviderAdapter {
 
       while (!isDone && checkCount < maxChecks) {
         checkCount++;
-        const pollRes = await fetch(`https://api.replicate.com/v1/predictions/${predictionId}`, {
+        const pollRes = await safeFetch(`https://api.replicate.com/v1/predictions/${predictionId}`, {
           headers: {
             'Authorization': `Token ${config.apiKey}`
           }

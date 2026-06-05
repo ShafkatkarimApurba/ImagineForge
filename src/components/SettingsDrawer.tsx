@@ -30,6 +30,10 @@ interface SettingsDrawerProps {
   activeProviderId: ProviderType;
   onChangeProvider: (id: ProviderType) => void;
   onUpdateConfig: (id: ProviderType, update: Partial<ProviderConfig>) => void;
+  defaultAspect: '1:1' | '16:9' | '9:16' | '4:3';
+  defaultWidth: number;
+  defaultHeight: number;
+  onSaveDefaults: (aspect: '1:1' | '16:9' | '9:16' | '4:3', width: number, height: number) => void;
   onClose: () => void;
 }
 
@@ -38,6 +42,10 @@ export default function SettingsDrawer({
   activeProviderId,
   onChangeProvider,
   onUpdateConfig,
+  defaultAspect,
+  defaultWidth,
+  defaultHeight,
+  onSaveDefaults,
   onClose
 }: SettingsDrawerProps) {
   const [testingId, setTestingId] = useState<ProviderType | null>(null);
@@ -100,7 +108,7 @@ export default function SettingsDrawer({
                 <h2 className="text-sm font-semibold tracking-wider text-white uppercase font-sans">
                   System Settings
                 </h2>
-                <p className="text-[10px] text-gray-500 font-mono">ImagineForge by Hope Theory Operating core</p>
+                <p className="text-[10px] text-cyan-400 font-mono uppercase tracking-wide">Direct Uncensored Model Studio Router</p>
               </div>
             </div>
             <button
@@ -269,11 +277,92 @@ export default function SettingsDrawer({
               })}
             </div>
           </div>
+
+          {/* Default generation presets configuration panel */}
+          <div className="space-y-4 pt-6 border-t border-white/10">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-400 font-sans flex items-center space-x-2">
+              <Settings2 className="w-4 h-4 text-[#00f0ff]" />
+              <span>Default Generation Presets</span>
+            </h3>
+            
+            <div className="bg-[#0d0d17]/40 border border-white/5 rounded-xl p-4 space-y-4">
+              {/* Aspect Ratio option selection */}
+              <div className="space-y-1.5 text-left">
+                <label className="block text-[10px] font-semibold text-gray-500 uppercase tracking-widest">
+                  Default Aspect Ratio
+                </label>
+                <div className="grid grid-cols-4 gap-1.5 bg-black/45 p-1 rounded-xl border border-white/5">
+                  {(['1:1', '16:9', '9:16', '4:3'] as const).map((asp) => (
+                    <button
+                      key={asp}
+                      type="button"
+                      onClick={() => {
+                        let w = 1024;
+                        let h = 1024;
+                        if (asp === '16:9') { w = 1216; h = 688; }
+                        else if (asp === '9:16') { w = 688; h = 1216; }
+                        else if (asp === '4:3') { w = 1024; h = 768; }
+                        onSaveDefaults(asp, w, h);
+                      }}
+                      className={`py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                        defaultAspect === asp 
+                          ? 'bg-[#00f0ff]/15 text-[#00f0ff] border border-[#00f0ff]/20' 
+                          : 'text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      {asp}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Resolution options selector */}
+              <div className="space-y-1.5 text-left">
+                <label className="block text-[10px] font-semibold text-gray-500 uppercase tracking-widest">
+                  Default Image Resolution
+                </label>
+                <select
+                  value={`${defaultWidth}x${defaultHeight}`}
+                  onChange={(e) => {
+                    const [w, h] = e.target.value.split('x').map(Number);
+                    onSaveDefaults(defaultAspect, w, h);
+                  }}
+                  className="w-full bg-black/45 border border-white/5 rounded-lg px-2.5 py-1.5 text-gray-300 focus:outline-none focus:border-[#00f0ff]/40 text-xs"
+                >
+                  {defaultAspect === '1:1' && (
+                    <>
+                      <option value="1024x1024">1024 × 1024 px (FLUX Standard / High)</option>
+                      <option value="768x768">768 × 768 px (Medium Scale)</option>
+                      <option value="512x512">512 × 512 px (Low Res / Rapid)</option>
+                    </>
+                  )}
+                  {defaultAspect === '16:9' && (
+                    <>
+                      <option value="1216x688">1216 × 688 px (Cinema High)</option>
+                      <option value="1024x576">1024 × 576 px (Cinema Standard)</option>
+                    </>
+                  )}
+                  {defaultAspect === '9:16' && (
+                    <>
+                      <option value="688x1216">688 × 1216 px (Portrait High)</option>
+                      <option value="576x1024">576 × 1024 px (Portrait Standard)</option>
+                    </>
+                  )}
+                  {defaultAspect === '4:3' && (
+                    <>
+                      <option value="1024x768">1024 × 768 px (Aesthetic High)</option>
+                      <option value="800x600">800 × 600 px (Aesthetic Standard)</option>
+                    </>
+                  )}
+                </select>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Closing notes */}
         <div className="pt-6 border-t border-white/10 text-center text-[10px] text-gray-500 leading-normal">
-          <p className="mt-1 text-gray-400 font-sans">"Never give up on your hopes." — Hope Theory</p>
+          <p className="mt-1 text-cyan-400/80 font-mono tracking-wider text-[9px] uppercase">⚡ Secure Uncensored API Tunnel Activated ⚡</p>
         </div>
       </motion.div>
     </div>
